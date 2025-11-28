@@ -3,7 +3,10 @@ A small utility for translating DNA sequences to proteins.
 Usage:  
 ```bash
 # Create mRNA from DNA
-cat data/c_elegens_dna.txt | cargo run transcribe > data/c_elegens_mrna.txt
+cat data/c_elegens_dna.txt | cargo run transcribe > data/c_elegens_pre_mrna.txt
+
+# Splice introns from mRNA (eukaryotes only)
+cat data/c_elegens_pre_mrna.txt | cargo run splice > data/c_elegens_mrna.txt
 
 # Create Amino Acids from mRNA
 cat data/c_elegens_mrna.txt | cargo run translate > data/c_elegens_aminos.txt

@@ -1,7 +1,13 @@
-use std::{io::Read, str::FromStr};
+pub mod amino;
+pub mod nucleotide;
+pub mod spliceosome;
 
+use std::io::Read;
+
+use crate::spliceosome::Splice;
+use amino::Amino;
 use clap::{Parser, Subcommand};
-use strum::{Display, EnumString};
+use nucleotide::Nucleotide;
 
 #[derive(Parser, Debug)]
 struct Cli {
@@ -17,49 +23,15 @@ enum Commands {
     Translate,
     /// Split into Open Reading Frames
     Chop,
-}
-
-/// For both DNA & RNA
-enum Nucleotides {
-    A,
-    C,
-    G,
-    T,
-    U,
-}
-
-impl From<char> for Nucleotides {
-    fn from(value: char) -> Self {
-        use Nucleotides::*;
-        match value {
-            'A' => A,
-            'C' => C,
-            'G' => G,
-            'T' => T,
-            'U' => U,
-            _ => panic!("Invalid Nucleic Acid Letter: {:?}", value),
-        }
-    }
-}
-
-impl From<Nucleotides> for char {
-    fn from(val: Nucleotides) -> Self {
-        use Nucleotides::*;
-        match val {
-            A => 'A',
-            C => 'C',
-            G => 'G',
-            T => 'T',
-            U => 'U',
-        }
-    }
+    /// Splicosome
+    Splice,
 }
 
 fn transcribe(dna: &str) {
-    use Nucleotides::*;
+    use Nucleotide::*;
 
     // Parse acids
-    let parsed = dna.chars().map(Nucleotides::from);
+    let parsed = dna.chars().map(Nucleotide::from);
 
     // Get RNA Polymerase to transcribe it
     let transcribed = parsed.map(|acid| match acid {
@@ -75,127 +47,85 @@ fn transcribe(dna: &str) {
     print!("{}", mrna);
 }
 
-#[derive(Debug, EnumString, Display)]
-enum Amino {
-    Ala,
-    Arg,
-    Asn,
-    Asp,
-    Cys,
-    Glu,
-    Gln,
-    Gly,
-    His,
-    Ile,
-    Leu,
-    Lys,
-    Met, // Start
-    Phe,
-    Pro,
-    Ser,
-    Thr,
-    Trp,
-    Tyr,
-    Val,
-    Stp, // Stop
-}
-
 fn translate(mrna: &str) {
     // Parse the string of mRNA
-    let parsed = mrna.chars().map(Nucleotides::from).collect::<Vec<_>>();
+    let parsed = mrna.chars().map(Nucleotide::from).collect::<Vec<_>>();
 
     // Chunk into codon sctions
     let codons = parsed.chunks_exact(3);
 
     // Map sections into their corresponding amino acids
-    use Amino::*;
-    use Nucleotides::*;
-    let mut acids = codons.map(|codon| {
+    use Nucleotide::*;
+    let acids = codons.map(|codon| {
         match codon {
             // Alanine
-            [G, C, U | C | A | G] => Ala,
-
+            [G, C, U | C | A | G] => Amino::A,
             // Arginine
-            [C, G, U | C | A | G] => Arg,
-            [A, G, A | G] => Arg,
-
+            [C, G, U | C | A | G] => Amino::R,
+            [A, G, A | G] => Amino::R,
             // Asparagine
-            [A, A, U | C] => Asn,
-
+            [A, A, U | C] => Amino::N,
             // Aspartic acid
-            [G, A, U | C] => Asp,
-
+            [G, A, U | C] => Amino::D,
             // Cysteine
-            [U, G, U | C] => Cys,
-
+            [U, G, U | C] => Amino::C,
             // Glutamic acid
-            [G, A, A | G] => Glu,
-
+            [G, A, A | G] => Amino::E,
             // Glutamine
-            [C, A, A | G] => Gln,
-
+            [C, A, A | G] => Amino::Q,
             // Glycine
-            [G, G, U | C | A | G] => Gly,
-
+            [G, G, U | C | A | G] => Amino::G,
             // Histidine
-            [C, A, U | C] => His,
-
+            [C, A, U | C] => Amino::H,
             // Isoleucine
-            [A, U, U | C | A] => Ile,
-
+            [A, U, U | C | A] => Amino::I,
             // Leucine
-            [U, U, A | G] => Leu,
-            [C, U, U | C | A | G] => Leu,
-
+            [U, U, A | G] => Amino::L,
+            [C, U, U | C | A | G] => Amino::L,
             // Lysine
-            [A, A, A | G] => Lys,
-
+            [A, A, A | G] => Amino::K,
             // Methionine [START]
-            [A, U, G] => Met,
-
+            [A, U, G] => Amino::M,
             // Phenylalanine
-            [U, U, U | C] => Phe,
-
+            [U, U, U | C] => Amino::F,
             // Proline
-            [C, C, U | C | A | G] => Pro,
-
+            [C, C, U | C | A | G] => Amino::P,
             // Serine
-            [U, C, U | C | A | G] => Ser,
-            [A, G, U | C] => Ser,
-
+            [U, C, U | C | A | G] => Amino::S,
+            [A, G, U | C] => Amino::S,
             // Threonine
-            [A, C, U | C | A | G] => Thr,
-
+            [A, C, U | C | A | G] => Amino::T,
             // Tryptophan
-            [U, G, G] => Trp,
-
+            [U, G, G] => Amino::W,
             // Tyrosine
-            [U, A, U | C] => Tyr,
-
+            [U, A, U | C] => Amino::Y,
             // Valine
-            [G, U, U | C | A | G] => Val,
-
+            [G, U, U | C | A | G] => Amino::V,
             // STOP codons
-            [U, A, A | G] => Stp,
-            [U, G, A] => Stp,
-
+            [U, A, A | G] => Amino::X,
+            [U, G, A] => Amino::X,
             _ => panic!("Invalid Codon!"),
         }
     });
 
-    if let Some(acid) = acids.next() {
-        print!("{}", acid);
-    }
-    for acid in acids {
-        print!(" {}", acid);
-    }
+    let serialised = acids.map(char::from).collect::<String>();
+    print!("{}", serialised);
+}
+
+fn splice(pre_mrna: &str) {
+    // Parse the string of pre-mRNA
+    let parsed = pre_mrna.chars().map(Nucleotide::from);
+
+    // Remove introns
+    let spliced = parsed.splice();
+
+    let sequence = spliced.map(char::from).collect::<String>();
+    print!("{}", sequence);
 }
 
 fn chop(input: &str) {
     // Parse
-    let aminos = input
-        .split(' ')
-        .map(|s| Amino::from_str(s).expect("Invalid Amino!"));
+    let aminos = input.chars().map(Amino::from);
 
     // Accumulate Open Reading Frames
     let (orfs, _) = aminos.fold(
@@ -203,8 +133,8 @@ fn chop(input: &str) {
         |(mut orfs, mut acc): (_, Option<Vec<Amino>>), amino| {
             acc = match (acc, amino) {
                 // End the current ORF
-                (Some(mut acc), Amino::Stp) => {
-                    acc.push(Amino::Stp);
+                (Some(mut acc), Amino::X) => {
+                    acc.push(Amino::X);
                     orfs.push(acc);
                     None
                 }
@@ -214,7 +144,7 @@ fn chop(input: &str) {
                     Some(acc)
                 }
                 // Start a new ORF
-                (None, Amino::Met) => Some(vec![Amino::Met]),
+                (None, Amino::M) => Some(vec![Amino::M]),
                 // Between ORF, discard
                 (None, _) => None,
             };
@@ -224,10 +154,8 @@ fn chop(input: &str) {
     );
 
     for orf in orfs {
-        for amino in orf {
-            print!("{} ", amino);
-        }
-        println!();
+        let serialised = orf.into_iter().map(char::from).collect::<String>();
+        println!("{}", serialised);
     }
 }
 
@@ -242,6 +170,7 @@ fn main() {
             transcribe(&input);
         }
         Commands::Translate => translate(&input),
+        Commands::Splice => splice(&input),
         Commands::Chop => chop(&input),
     };
 }
